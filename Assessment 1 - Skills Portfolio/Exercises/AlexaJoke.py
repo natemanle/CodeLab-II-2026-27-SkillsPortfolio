@@ -16,6 +16,16 @@ def loadJokes(path):
     return jokes
 
 
-setup, punchline = random.choice(loadJokes(FILENAME))
-print(setup)
-print(punchline)
+def main():
+    jokes = loadJokes(FILENAME)
+    while True:
+        setup, punchline = random.choice(jokes)
+        print("\n" + setup)
+        input("(press Enter for the punchline)")
+        print(punchline)
+        if input("Another joke? (y/n): ").strip().lower() != "y":
+            break
+
+
+if __name__ == "__main__":
+    main()
