@@ -1,14 +1,20 @@
 import random
 import tkinter as tk
+from tkinter import messagebox
 
-
+#(change these numbers to change the quiz)
 TOTAL_QUESTIONS = 10        # how many questions in one quiz
+FIRST_TRY_POINTS = 10       # points for a right answer on the first try
+SECOND_TRY_POINTS = 5       # points for a right answer on the second try
 
 # Smallest and largest number for each difficulty level.
 # Level 1 = one digit, level 2 = two digits, level 3 = four digits.
 LEVEL_RANGES = {1: (0, 9), 2: (10, 99), 3: (1000, 9999)}
 
-#Colours and font 
+# A score above the cutoff earns that grade (checked from top to bottom).
+GRADES = [(90, "A+"), (80, "A"), (70, "B"), (60, "C"), (50, "D")]
+
+#Colours and font
 GREEN = "#1b7f3b"          # message colour for a correct answer
 ERROR = "#b00020"          # message colour for a wrong answer
 WARNING = "#b35c00"        # message colour for bad input
@@ -18,18 +24,26 @@ FONT = "Helvetica"
 # The whole quiz lives in one class. Every "screen" is a method that draws widgets.
 class MathsQuiz:
     def __init__(self, root):
-        """Set up the window and the quiz state, then show the menu."""
+        "Set up the window and the quiz state, then show the menu."
         self.root = root                   # remember the main window
         root.title("Maths Quiz")
         root.geometry("460x400")           # window size: width x height in pixels
+        root.protocol("WM_DELETE_WINDOW", self.quitApp)  # run quitApp when the X is clicked
 
         # Quiz state: the things the program has to remember.
         self.frame = None                  # the current screen (a Frame)
         self.level = 1                     # 1 = easy, 2 = moderate, 3 = advanced
+        self.score = 0                     # points earned so far
         self.question_number = 0           # which question we are on
+        self.attempt = 1                   # 1 = first try, 2 = second try
         self.answer = 0                    # the correct answer to the current question
 
         self.displayMenu()                 # start on the menu screen
+
+
+    def quitApp(self):
+        """Close the program."""
+        self.root.destroy()
 
     # Screen helpers
     def clearFrame(self):
@@ -47,12 +61,12 @@ class MathsQuiz:
         return label
 
     def makeButton(self, text, command, width=22):
-        """Create a button on the current screen."""
+        "Create a button on the current screen."
         return tk.Button(self.frame, text=text, command=command, width=width)
 
     # The screens and the quiz logic
     def displayMenu(self):
-        """Show the difficulty menu (Easy, Moderate, Advanced)."""
+        "Show the difficulty menu (Easy, Moderate, Advanced)."
         self.clearFrame()
         self.addLabel("DIFFICULTY LEVEL", 20, True, pady=(10, 20))
 
@@ -75,6 +89,7 @@ class MathsQuiz:
     def displayProblem(self):
         "Create a new problem and show it."
         self.question_number += 1              # move on to the next question
+        self.attempt = 1                       # every question starts on the first try
 
         num1 = self.randomInt(self.level)
         num2 = self.randomInt(self.level)
@@ -84,6 +99,7 @@ class MathsQuiz:
 
         self.clearFrame()                      # wipe the old screen
         self.addLabel(f"Question {self.question_number} of {TOTAL_QUESTIONS}")
+        self.addLabel(f"Score: {self.score}")
         self.addLabel(f"{num1} {operation} {num2} =", 28, True, pady=10)
 
         # The box where the player types the answer.
@@ -108,22 +124,32 @@ class MathsQuiz:
         return False, "Incorrect."
 
     def displayResults(self):
-        """Show a 'finished' screen."""
+        "Show the final score and grade, then ask to play again."
         self.clearFrame()
 
         self.addLabel("Quiz Complete!", 22, True, pady=(10, 15))
+        self.addLabel(f"Your score: {self.score} / 100", 16)
+        self.addLabel(f"Grade: {self.getGrade(self.score)}", 26, True, pady=15)
 
-        self.makeButton("Back to Menu", self.displayMenu).pack(pady=4)
+        # A pop-up asks the question. If the player says Yes, go straight to the menu.
+        if messagebox.askyesno("Play again?", "Would you like to play again?"):
+            self.displayMenu()
+            return
+
+        # If they said No, leave the buttons on screen so they can still choose.
+        self.makeButton("Play Again", self.displayMenu).pack(pady=4)
+        self.makeButton("Quit", self.quitApp).pack(pady=4)
 
     # Extra functions
     def startQuiz(self, level):
         "Start a new quiz at the chosen level (the counters start from zero)."
         self.level = level
+        self.score = 0
         self.question_number = 0
         self.displayProblem()
 
     def submitAnswer(self):
-        "Check the typed answer and show Correct or Incorrect."
+        "Check the typed answer, update the score, and move on when done."
         # int() turns the typed text into a number. It fails if the text is not a whole number.
         try:
             user_answer = int(self.entry.get().strip())
@@ -132,8 +158,22 @@ class MathsQuiz:
             return
 
         correct, message = self.isCorrect(user_answer, self.answer)
-        self.feedback.config(text=message, fg=GREEN if correct else ERROR)
-        self.goToNext()
+
+        if correct:
+            # 10 points for a first-try answer, 5 for a second-try answer.
+            self.score += FIRST_TRY_POINTS if self.attempt == 1 else SECOND_TRY_POINTS
+            self.feedback.config(text=message, fg=GREEN)
+            self.goToNext()
+        elif self.attempt == 1:
+            # Wrong the first time: allow one more try.
+            self.attempt = 2
+            self.entry.delete(0, tk.END)       # empty the box
+            self.feedback.config(text=f"{message} You have one more try.", fg=ERROR)
+        else:
+            # Wrong the second time: show the answer and move on.
+            self.feedback.config(text=f"{message} The answer was {self.answer}.",
+                                 fg=ERROR)
+            self.goToNext()
 
     def goToNext(self):
         "Move on after a 1-second pause so the player can read the feedback."
@@ -146,6 +186,13 @@ class MathsQuiz:
             self.displayResults()
         else:
             self.displayProblem()
+
+    @staticmethod
+    def getGrade(score):
+        "Turn a score into a letter grade (A+ for over 90, F for 50 or less)."
+        # Look down the GRADES list. The first cutoff the score beats gives the grade.
+        # If the score beats none of them, next() falls back to "F".
+        return next((grade for cutoff, grade in GRADES if score > cutoff), "F")
 
 
 if __name__ == "__main__":
