@@ -1,11 +1,19 @@
+import math
 import random
+import time
 import tkinter as tk
 from tkinter import messagebox
 
-#(change these numbers to change the quiz)
+# (change these numbers to change the quiz) 
 TOTAL_QUESTIONS = 10        # how many questions in one quiz
 FIRST_TRY_POINTS = 10       # points for a right answer on the first try
 SECOND_TRY_POINTS = 5       # points for a right answer on the second try
+
+TIME_LIMIT = 30             # seconds allowed for each question
+BLINK_START = 15            # start blinking when this many seconds remain
+BLINK_MAX_GAP = 0.5         # slowest blink gap (seconds)
+BLINK_MIN_GAP = 0.08        # fastest blink gap (seconds)
+TICK_MS = 50                # how often the timer refreshes (milliseconds)
 
 # Smallest and largest number for each difficulty level.
 # Level 1 = one digit, level 2 = two digits, level 3 = four digits.
@@ -14,7 +22,9 @@ LEVEL_RANGES = {1: (0, 9), 2: (10, 99), 3: (1000, 9999)}
 # A score above the cutoff earns that grade (checked from top to bottom).
 GRADES = [(90, "A+"), (80, "A"), (70, "B"), (60, "C"), (50, "D")]
 
-#Colours and font
+# Colours and font
+BG = "#f0f0f0"        # normal window colour (light grey)
+RED = "#ff5c5c"       # the colour the window blinks
 GREEN = "#1b7f3b"          # message colour for a correct answer
 ERROR = "#b00020"          # message colour for a wrong answer
 WARNING = "#b35c00"        # message colour for bad input
@@ -38,18 +48,90 @@ class MathsQuiz:
         self.attempt = 1                   # 1 = first try, 2 = second try
         self.answer = 0                    # the correct answer to the current question
 
+        # Timer state.
+        self.timer_id = None               # id of the scheduled tick, so we can cancel it
+        self.timer_label = None            # the label that shows the seconds left
+        self.end_time = 0.0                # the moment the countdown reaches zero
+        self.next_blink = 0.0              # the earliest moment for the next blink
+        self.is_red = False                # True while the window is red
+
         self.displayMenu()                 # start on the menu screen
 
+    # Timer
+    def paint(self, color):
+        "Colour the window and all its frames and labels."
+        stack = [self.root]                    # widgets we still have to visit
+        while stack:
+            widget = stack.pop()               # take one widget off the pile
+            # Only windows, frames and labels get the new colour.
+            if isinstance(widget, (tk.Tk, tk.Frame, tk.Label)):
+                widget.config(bg=color)
+            stack.extend(widget.winfo_children())  # add its children to the pile
 
-    def quitApp(self):
-        """Close the program."""
+    def cancelTimer(self):
+        "Cancel the scheduled timer tick, if there is one."
+        if self.timer_id is not None:
+            self.root.after_cancel(self.timer_id)
+            self.timer_id = None
+
+    def startTimer(self):
+        "Start a fresh 30-second countdown for the current question."
+        self.stopTimer()                       # make sure no old timer is still running
+        # time.monotonic() is a clock that only ever moves forward.
+        self.end_time = time.monotonic() + TIME_LIMIT
+        self.next_blink = 0.0                  # a blink is allowed straight away
+        self.tick()
+
+    def stopTimer(self):
+        "Stop the countdown and restore the normal background."
+        self.cancelTimer()
+        if self.is_red:
+            self.paint(BG)
+            self.is_red = False
+
+    def tick(self):
+        "Runs every 50 ms: update the clock, blink if low on time, end if time is up."
+        now = time.monotonic()                 # the time right now
+        remaining = self.end_time - now        # seconds left on the countdown
+
+        if remaining <= 0:                     # out of time
+            self.timeUp()
+            return
+
+        # math.ceil rounds up, so the clock counts 30 ... 1 and never shows 0.
+        self.timer_label.config(text=f"Time left: {math.ceil(remaining)}s")
+
+        # Blink only in the last BLINK_START seconds, and only when the next blink is due.
+        if remaining <= BLINK_START and now >= self.next_blink:
+            self.is_red = not self.is_red      # flip between red and normal
+            self.paint(RED if self.is_red else BG)
+            # The gap shrinks as time runs down, so the blinking speeds up.
+            gap = max(BLINK_MIN_GAP, BLINK_MAX_GAP * remaining / BLINK_START)
+            self.next_blink = now + gap
+
+        # Ask Tkinter to call tick() again in 50 ms.
+        self.timer_id = self.root.after(TICK_MS, self.tick)
+
+    def timeUp(self):
+        "Time ran out: show the final score and close the program."
+        self.stopTimer()
+        messagebox.showinfo(
+            "Time's up!",
+            f"You ran out of time on question {self.question_number}.\n"
+            f"Final score: {self.score} / 100\n\nThe quiz will now close.")
         self.root.destroy()
 
+    def quitApp(self):
+        "Shut everything down cleanly (also used by the window's X button)."
+        self.cancelTimer()                     # stop any timer that is still ticking
+        self.root.destroy()
     # Screen helpers
+
     def clearFrame(self):
         "Remove the current screen and make an empty one."
         if self.frame is not None:
             self.frame.destroy()               # destroying a frame also destroys everything inside it
+        self.timer_label = None            # the old clock label no longer exists
         self.frame = tk.Frame(self.root)
         self.frame.pack(expand=True, fill="both", padx=20, pady=20)
 
@@ -87,7 +169,7 @@ class MathsQuiz:
         return random.choice("+-")
 
     def displayProblem(self):
-        "Create a new problem and show it."
+        "Create a new problem, show it, and start its 30-second timer."
         self.question_number += 1              # move on to the next question
         self.attempt = 1                       # every question starts on the first try
 
@@ -100,6 +182,8 @@ class MathsQuiz:
         self.clearFrame()                      # wipe the old screen
         self.addLabel(f"Question {self.question_number} of {TOTAL_QUESTIONS}")
         self.addLabel(f"Score: {self.score}")
+        self.timer_label = self.addLabel(f"Time left: {TIME_LIMIT}s", 13, True,
+                                         pady=(4, 8))
         self.addLabel(f"{num1} {operation} {num2} =", 28, True, pady=10)
 
         # The box where the player types the answer.
@@ -116,6 +200,7 @@ class MathsQuiz:
         self.feedback.pack()
 
         self.makeButton("Submit", self.submitAnswer, width=14).pack(pady=4)
+        self.startTimer()                      # begin the countdown
 
     def isCorrect(self, user_answer, correct_answer):
         "Compare the answers; return (True/False, message)."
@@ -125,6 +210,7 @@ class MathsQuiz:
 
     def displayResults(self):
         "Show the final score and grade, then ask to play again."
+        self.stopTimer()
         self.clearFrame()
 
         self.addLabel("Quiz Complete!", 22, True, pady=(10, 15))
@@ -176,7 +262,8 @@ class MathsQuiz:
             self.goToNext()
 
     def goToNext(self):
-        "Move on after a 1-second pause so the player can read the feedback."
+        "Stop the clock and move on after a 1-second pause for feedback."
+        self.stopTimer()
         self.entry.config(state="disabled")    # the player can no longer type
         self.root.after(1000, self.nextStep)   # call nextStep after 1000 ms
 
