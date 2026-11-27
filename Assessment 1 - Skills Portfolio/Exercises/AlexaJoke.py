@@ -7,7 +7,7 @@ FILENAME = r"C:\Users\WELCOME\Documents\GitHub\CodeLab-II-2026-27-SkillsPortfoli
 
 
 def findJokeFile():
-    """Look for randomJokes.txt in the usual places; ask the user if missing."""
+    "Look for randomJokes.txt in the usual places; ask the user if missing."
     here = os.path.dirname(os.path.abspath(__file__))
     candidates = [
         os.path.join(here, FILENAME),
@@ -27,7 +27,7 @@ def findJokeFile():
 
 
 def loadJokes(path):
-    """Return a list of (setup, punchline) tuples read from the file."""
+    "Return a list of (setup, punchline) tuples read from the file."
     jokes = []
     with open(path, "r", encoding="utf-8") as file:
         for line in file:
@@ -81,7 +81,7 @@ class JokeAssistant:
                   width=16).grid(row=2, column=0, columnspan=2, pady=4)
 
     def nextJoke(self):
-        """Pick a random joke and show its setup only."""
+        "Pick a random joke and show its setup only."
         self.current = random.choice(self.jokes)
         self.setup_label.config(text=self.current[0])
         self.punchline_label.config(text="")
@@ -89,7 +89,7 @@ class JokeAssistant:
         self.next_button.config(state="normal")
 
     def showPunchline(self):
-        """Reveal the punchline beneath the setup."""
+        "Reveal the punchline beneath the setup."
         if self.current:
             self.punchline_label.config(text=self.current[1])
             self.punch_button.config(state="disabled")
