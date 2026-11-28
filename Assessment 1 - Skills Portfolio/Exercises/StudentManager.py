@@ -1,4 +1,6 @@
 import os
+import tkinter as tk
+from tkinter import ttk, messagebox
 
 # Path to the default data file in the same directory as this script
 DATA_FILE = r"C:\Users\WELCOME\Documents\GitHub\CodeLab-II-2026-27-SkillsPortfolio\Assessment 1 - Skills Portfolio\A1 - Resources\studentMarks.txt"
@@ -77,70 +79,60 @@ def load_students(path):
     return students
 
 
-def view_all(students):
-    if not students:
-        print("There are no student records.")
-        return
-    print(f"{'ID':<6}{'Name':<22}{'CW':>5}{'Exam':>6}{'Total':>7}{'%':>8}  Grade")
-    for s in students:
-        print(f"{s.number:<6}{s.name:<22}{s.cw_total:>5}{s.exam:>6}{s.total:>7}{s.percentage:>7.2f}%  {s.grade}")
-    avg = sum(s.percentage for s in students) / len(students)
-    print(f"Average overall percentage: {avg:.2f}%")
+class App(tk.Tk):
+    def __init__(self, students):
+        super().__init__()
+        self.title("Student Manager")
+        self.geometry("800x450")
+        self.students = students
 
+        buttons = ttk.Frame(self)
+        buttons.pack(fill="x", padx=10, pady=10)
+        ttk.Button(buttons, text="View All", command=self.view_all).pack(side="left", padx=2)
+        ttk.Button(buttons, text="Highest", command=self.show_highest).pack(side="left", padx=2)
+        ttk.Button(buttons, text="Lowest", command=self.show_lowest).pack(side="left", padx=2)
+        ttk.Button(buttons, text="Sort ↑", command=lambda: self.sort_students(False)).pack(side="left", padx=2)
+        ttk.Button(buttons, text="Sort ↓", command=lambda: self.sort_students(True)).pack(side="left", padx=2)
 
-def find_student(students):
-    try:
-        number = int(input("Student number: "))
-    except ValueError:
-        print("Please enter a whole number.")
-        return None
-    for s in students:
-        if s.number == number:
-            return s
-    print("No student with that number.")
-    return None
+        columns = ("number", "name", "cw", "exam", "total", "pct", "grade")
+        titles = ("ID", "Student Name", "CW (/60)", "Exam (/100)", "Total (/160)", "Percentage", "Grade")
+        self.tree = ttk.Treeview(self, columns=columns, show="headings")
+        for col, title in zip(columns, titles):
+            self.tree.heading(col, text=title)
+            self.tree.column(col, width=100, anchor="center")
+        self.tree.pack(fill="both", expand=True, padx=10)
 
+        self.status = ttk.Label(self, text="")
+        self.status.pack(anchor="w", padx=10, pady=8)
+        self.view_all()
 
-def view_individual(students):
-    s = find_student(students)
-    if s:
-        print(s.describe())
+    def show_table(self):
+        self.tree.delete(*self.tree.get_children())
+        for s in self.students:
+            self.tree.insert("", "end", values=(s.number, s.name, s.cw_total, s.exam,
+                                                s.total, f"{s.percentage:.2f}%", s.grade))
 
+    def view_all(self):
+        self.show_table()
+        if self.students:
+            avg = sum(s.percentage for s in self.students) / len(self.students)
+            self.status.config(text=f"{len(self.students)} student(s)  |  Average: {avg:.2f}%")
 
-def show_highest(students):
-    if students:
-        print(max(students, key=lambda s: s.total).describe())
+    def show_highest(self):
+        if self.students:
+            messagebox.showinfo("Highest Total Score", max(self.students, key=lambda s: s.total).describe())
 
+    def show_lowest(self):
+        if self.students:
+            messagebox.showinfo("Lowest Total Score", min(self.students, key=lambda s: s.total).describe())
 
-def show_lowest(students):
-    if students:
-        print(min(students, key=lambda s: s.total).describe())
-
-
-def sort_students(students, descending):
-    students.sort(key=lambda s: s.total, reverse=descending)
-    view_all(students)
+    def sort_students(self, descending):
+        self.students.sort(key=lambda s: s.total, reverse=descending)
+        self.show_table()
 
 
 def main():
-    students = load_students(DATA_FILE)
-    while True:
-        print("\n1. View all students\n2. View one student\n3. Highest total\n4. Lowest total\n5. Sort ascending\n6. Sort descending\n0. Quit")
-        choice = input("Choose: ").strip()
-        if choice == "1":
-            view_all(students)
-        elif choice == "2":
-            view_individual(students)
-        elif choice == "3":
-            show_highest(students)
-        elif choice == "4":
-            show_lowest(students)
-        elif choice == "5":
-            sort_students(students, False)
-        elif choice == "6":
-            sort_students(students, True)
-        elif choice == "0":
-            break
+    App(load_students(DATA_FILE)).mainloop()
 
 
 if __name__ == "__main__":
