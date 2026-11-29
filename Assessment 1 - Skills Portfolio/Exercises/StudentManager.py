@@ -3,9 +3,18 @@ import tkinter as tk
 from tkinter import ttk, messagebox, filedialog, simpledialog
 
 # Path to the default data file in the same directory as this script
-DATA_FILE = r"C:\Users\WELCOME\Documents\GitHub\CodeLab-II-2026-27-SkillsPortfolio\Assessment 1 - Skills Portfolio\A1 - Resources\studentMarks.txt"
+DATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "C:\\Users\\WELCOME\\Documents\\GitHub\\CodeLab-II-2026-27-SkillsPortfolio\\Assessment 1 - Skills Portfolio\\A1 - Resources\\studentMarks.txt")
 MAX_TOTAL = 160  # Maximum possible score: 3 coursework items (20 each) + 100 exam
 
+# Color palette constants for the GUI
+BG_APP = "#f1f5f9"
+BG_CARD = "#ffffff"
+TEXT_DARK = "#0f172a"
+TEXT_MUTED = "#475569"
+ACCENT = "#2563eb"
+ACCENT_HOVER = "#1d4ed8"
+DANGER = "#dc2626"
+BORDER = "#cbd5e1"
 
 
 class Student:
@@ -174,25 +183,67 @@ class App(tk.Tk):
         self.title("Student Manager")
         self.geometry("980x620")
         self.minsize(820, 520)
+        self.configure(bg=BG_APP)
         self.students = students
         self.path = path
 
-        # Build widgets and show initial records
+        # Configure visual styles, build widgets, and show initial records
+        self._setup_styles()
         self._build_ui()
         self.refresh_all(select_first=False)
         self.view_all()
 
+    def _setup_styles(self):
+        "Configure ttk widget themes, fonts, colors, and button/table appearances."
+        style = ttk.Style(self)
+        if "clam" in style.theme_names():
+            style.theme_use("clam")
+
+        style.configure(".", background=BG_APP, foreground=TEXT_DARK, font=("Segoe UI", 10))
+        style.configure("Card.TFrame", background=BG_CARD, relief="solid", borderwidth=1, bordercolor=BORDER)
+        style.configure("Header.TFrame", background=BG_CARD, relief="solid", borderwidth=1, bordercolor=BORDER)
+        style.configure("Title.TLabel", background=BG_CARD, foreground=TEXT_DARK, font=("Segoe UI", 15, "bold"))
+        style.configure("Subtitle.TLabel", background=BG_CARD, foreground=TEXT_MUTED, font=("Segoe UI", 9))
+        style.configure("Stat.TLabel", background=BG_CARD, foreground=ACCENT, font=("Segoe UI", 10, "bold"))
+        style.configure("SectionTitle.TLabel", background=BG_CARD, foreground=TEXT_DARK, font=("Segoe UI", 10, "bold"))
+        style.configure("Card.TLabelframe", background=BG_CARD, foreground=TEXT_DARK, borderwidth=1, relief="solid")
+        style.configure("Card.TLabelframe.Label", background=BG_CARD, foreground=ACCENT, font=("Segoe UI", 9, "bold"))
+
+        style.configure("TButton", padding=(10, 6), font=("Segoe UI", 9))
+        style.map("TButton", background=[("active", "#e2e8f0")])
+
+        style.configure("Primary.TButton", background=ACCENT, foreground="white", padding=(10, 6), font=("Segoe UI", 9, "bold"))
+        style.map("Primary.TButton",
+                  background=[("active", ACCENT_HOVER), ("disabled", "#94a3b8")],
+                  foreground=[("disabled", "#e2e8f0")])
+
+        style.configure("Danger.TButton", foreground=DANGER, padding=(10, 6), font=("Segoe UI", 9))
+        style.map("Danger.TButton", background=[("active", "#fee2e2")])
+
+        style.configure("Treeview",
+                        background=BG_CARD,
+                        fieldbackground=BG_CARD,
+                        foreground=TEXT_DARK,
+                        rowheight=28,
+                        font=("Segoe UI", 10))
+        style.configure("Treeview.Heading",
+                        background="#e2e8f0",
+                        foreground=TEXT_DARK,
+                        font=("Segoe UI", 9, "bold"),
+                        padding=(6, 6))
+        style.map("Treeview", background=[("selected", "#dbeafe")], foreground=[("selected", TEXT_DARK)])
+
     def _build_ui(self):
         "Create the header bar, left action sidebar, and right table/detail display area."
         # Top header bar displaying app title and live class statistics
-        header = ttk.Frame(self, padding=(16, 12))
+        header = ttk.Frame(self, style="Header.TFrame", padding=(16, 12))
         header.pack(fill="x", padx=14, pady=(14, 10))
 
-        left_hdr = ttk.Frame(header)
+        left_hdr = ttk.Frame(header, style="Header.TFrame")
         left_hdr.pack(side="left")
-        ttk.Label(left_hdr, text="Student Marks Manager").pack(anchor="w")
+        ttk.Label(left_hdr, text="Student Marks Manager", style="Title.TLabel").pack(anchor="w")
 
-        self.stats_label = ttk.Label(header, text="")
+        self.stats_label = ttk.Label(header, text="", style="Stat.TLabel")
         self.stats_label.pack(side="right", anchor="center")
 
         # Main split area containing controls on the left and results on the right
@@ -200,12 +251,12 @@ class App(tk.Tk):
         main.pack(fill="both", expand=True, padx=14, pady=(0, 14))
 
         # Left sidebar for selection, reports, sorting, and record management
-        sidebar = ttk.Frame(main, padding=12, width=275)
+        sidebar = ttk.Frame(main, style="Card.TFrame", padding=12, width=275)
         sidebar.pack(side="left", fill="y", padx=(0, 12))
         sidebar.pack_propagate(False)
 
         # Student selector dropdown and single-student actions
-        sel_box = ttk.Labelframe(sidebar, text="Student Selection", padding=10)
+        sel_box = ttk.Labelframe(sidebar, text="Student Selection", style="Card.TLabelframe", padding=10)
         sel_box.pack(fill="x", pady=(0, 10))
 
         self.selector = ttk.Combobox(sel_box, state="readonly")
@@ -217,14 +268,14 @@ class App(tk.Tk):
         ttk.Button(row_sel, text="View Record", command=self.view_individual).pack(side="left", expand=True, fill="x", padx=(0, 3))
         ttk.Button(row_sel, text="Update", command=self.update_student).pack(side="left", expand=True, fill="x", padx=(3, 0))
 
-        ttk.Button(sel_box, text="Delete Selected Student",
+        ttk.Button(sel_box, text="Delete Selected Student", style="Danger.TButton",
                    command=self.delete_student).pack(fill="x", pady=(6, 0))
 
         # Report buttons for viewing all students or top/bottom performers
-        rep_box = ttk.Labelframe(sidebar, text="Reports", padding=10)
+        rep_box = ttk.Labelframe(sidebar, text="Reports", style="Card.TLabelframe", padding=10)
         rep_box.pack(fill="x", pady=(0, 10))
 
-        ttk.Button(rep_box, text="View All Students",
+        ttk.Button(rep_box, text="View All Students", style="Primary.TButton",
                    command=self.view_all).pack(fill="x", pady=(0, 5))
 
         hl_row = ttk.Frame(rep_box)
@@ -233,7 +284,7 @@ class App(tk.Tk):
         ttk.Button(hl_row, text="Lowest", command=self.show_lowest).pack(side="left", expand=True, fill="x", padx=(3, 0))
 
         # Controls for sorting by total score and adding new records
-        act_box = ttk.Labelframe(sidebar, text="Sort & Records", padding=10)
+        act_box = ttk.Labelframe(sidebar, text="Sort & Records", style="Card.TLabelframe", padding=10)
         act_box.pack(fill="x")
 
         sort_row = ttk.Frame(act_box)
@@ -241,14 +292,14 @@ class App(tk.Tk):
         ttk.Button(sort_row, text="Sort ↑", command=lambda: self.sort_students(False)).pack(side="left", expand=True, fill="x", padx=(0, 3))
         ttk.Button(sort_row, text="Sort ↓", command=lambda: self.sort_students(True)).pack(side="left", expand=True, fill="x", padx=(3, 0))
 
-        ttk.Button(act_box, text="Add New Student",
+        ttk.Button(act_box, text="Add New Student", style="Primary.TButton",
                    command=self.add_student).pack(fill="x")
 
         # Right content area for displaying either a multi-row table or a single detail card
-        content = ttk.Frame(main, padding=14)
+        content = ttk.Frame(main, style="Card.TFrame", padding=14)
         content.pack(side="right", fill="both", expand=True)
 
-        self.view_heading = ttk.Label(content, text="All Student Records")
+        self.view_heading = ttk.Label(content, text="All Student Records", style="SectionTitle.TLabel")
         self.view_heading.pack(anchor="w", pady=(0, 8))
 
         # Scrollable table view for listing all or sorted students
@@ -279,12 +330,17 @@ class App(tk.Tk):
         self.detail_box = tk.Text(
             content,
             wrap="word",
-            font=("Courier", 11),
+            font=("Consolas", 11),
+            bg="#f8fafc",
+            fg=TEXT_DARK,
+            relief="flat",
+            padx=16,
+            pady=14,
             state="disabled",
             height=12,
         )
 
-        self.status_label = ttk.Label(content, text="")
+        self.status_label = ttk.Label(content, text="", style="Subtitle.TLabel")
         self.status_label.pack(anchor="w", pady=(8, 0))
 
     def _on_tree_select(self, _event=None):
@@ -377,7 +433,7 @@ class App(tk.Tk):
         except OSError as err:
             messagebox.showerror("Save failed", f"Could not write to file:\n{err}")
 
-    # ---------- Menu actions ----------
+    # Menu actions 
     def view_all(self):
         "Display all students in the table along with the class average percentage."
         if not self.students:
